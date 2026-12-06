@@ -80,20 +80,30 @@ jobs:
         shell: bash
         run: az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION"
 
-      - name: Deploy Container App with Bicep
+      - name: Deploy Container App deployment stack
         id: deploy
         shell: bash
         run: |
-          DEPLOYMENT_OUTPUT=$(az deployment group create \
+          DEPLOYMENT_OUTPUT=$(az stack group create \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "graph-mail-relay-${GITHUB_SHA:0:12}" \
+            --name "graph-mail-relay" \
             --template-file main.bicep \
             --parameters main.bicepparam \
-            --query properties.outputs \
+            --action-on-unmanage deleteResources \
+            --deny-settings-mode none \
             --output json)
           echo "$DEPLOYMENT_OUTPUT"
-          APP_URL=$(echo "$DEPLOYMENT_OUTPUT" | jq -r '.containerAppUrl.value')
-          PRINCIPAL_ID=$(echo "$DEPLOYMENT_OUTPUT" | jq -r '.managedIdentityPrincipalId.value')
+          FQDN=$(az containerapp show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "graph-mail-relay" \
+            --query properties.configuration.ingress.fqdn \
+            --output tsv)
+          PRINCIPAL_ID=$(az containerapp show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "graph-mail-relay" \
+            --query identity.principalId \
+            --output tsv)
+          APP_URL="https://${FQDN}"
           echo "container_app_url=$APP_URL" >> "$GITHUB_OUTPUT"
           echo "managed_identity_principal_id=$PRINCIPAL_ID" >> "$GITHUB_OUTPUT"
 
