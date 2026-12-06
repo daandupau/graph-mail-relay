@@ -12,6 +12,8 @@ on:
       - "main.bicepparam"
       - ".github/workflows/build-graph-mail-relay.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "0 3 1 * *"
 
 permissions:
   contents: read
@@ -106,6 +108,35 @@ jobs:
           APP_URL="https://${FQDN}"
           echo "container_app_url=$APP_URL" >> "$GITHUB_OUTPUT"
           echo "managed_identity_principal_id=$PRINCIPAL_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve Dynamic DNS ingress rules
+        shell: bash
+        run: |
+          declare -A HOSTS=(
+            [allow-hmd0bb9xgyj]='hmd0bb9xgyj.sn.mynetname.net'
+            [allow-hkb0art4ty1]='hkb0art4ty1.sn.mynetname.net'
+          )
+
+          for RULE_NAME in "${!HOSTS[@]}"; do
+            az containerapp ingress access-restriction remove \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --name "graph-mail-relay" \
+              --rule-name "$RULE_NAME" 2>/dev/null || true
+
+            IP=$(getent ahostsv4 "${HOSTS[$RULE_NAME]}" | awk 'NR==1 {print $1}')
+            if [[ -z "$IP" ]]; then
+              echo "Could not resolve ${HOSTS[$RULE_NAME]}" >&2
+              exit 1
+            fi
+
+            az containerapp ingress access-restriction set \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --name "graph-mail-relay" \
+              --rule-name "$RULE_NAME" \
+              --description "${HOSTS[$RULE_NAME]}" \
+              --ip-address "${IP}/32" \
+              --action Allow
+          done
 
       - name: Deployment summary
         shell: bash
