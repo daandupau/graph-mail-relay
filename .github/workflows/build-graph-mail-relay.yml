@@ -1,4 +1,4 @@
-name: Build graph-mail-relay to GHCR
+name: Build and deploy graph-mail-relay
 
 on:
   push:
@@ -8,15 +8,22 @@ on:
       - "Dockerfile"
       - "requirements.txt"
       - "app.py"
+      - "main.bicep"
+      - "main.bicepparam"
       - ".github/workflows/build-graph-mail-relay.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
+  id-token: write
+
+env:
+  AZURE_SUBSCRIPTION_ID: 4560f869-bc3d-406a-aad3-862200b0168d
+  AZURE_RESOURCE_GROUP: graph-mail-relay
 
 jobs:
-  build-and-push:
+  build-and-deploy:
     runs-on: ubuntu-latest
 
     steps:
@@ -45,3 +52,52 @@ jobs:
             ghcr.io/daandupau/graph-mail-relay:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Validate Azure configuration
+        shell: bash
+        run: |
+          test -n "${{ vars.AZURE_CLIENT_ID }}" || { echo "Missing repository variable AZURE_CLIENT_ID"; exit 1; }
+          test -n "${{ vars.AZURE_TENANT_ID }}" || { echo "Missing repository variable AZURE_TENANT_ID"; exit 1; }
+          test -n "$GRAPH_SENDER" || { echo "Missing repository variable GRAPH_SENDER"; exit 1; }
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create resource group
+        shell: bash
+        run: az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION"
+
+      - name: Deploy Container App with Bicep
+        id: deploy
+        shell: bash
+        run: |
+          DEPLOYMENT_OUTPUT=$(az deployment group create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "graph-mail-relay-${GITHUB_SHA}" \
+            --template-file main.bicep \
+            --parameters @main.bicepparam \
+              environmentName="$ACA_ENVIRONMENT_NAME" \
+              appName="$ACA_APP_NAME" \
+              location="$AZURE_LOCATION" \
+              image="ghcr.io/daandupau/graph-mail-relay:${GITHUB_SHA}" \
+              graphSender="$GRAPH_SENDER" \
+              graphDefaultTo="$GRAPH_DEFAULT_TO" \
+            --query properties.outputs \
+            --output json)
+          echo "$DEPLOYMENT_OUTPUT"
+          APP_URL=$(echo "$DEPLOYMENT_OUTPUT" | jq -r '.containerAppUrl.value')
+          PRINCIPAL_ID=$(echo "$DEPLOYMENT_OUTPUT" | jq -r '.managedIdentityPrincipalId.value')
+          echo "container_app_url=$APP_URL" >> "$GITHUB_OUTPUT"
+          echo "managed_identity_principal_id=$PRINCIPAL_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Deployment summary
+        shell: bash
+        run: |
+          echo "## Graph mail relay deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- URL: ${{ steps.deploy.outputs.container_app_url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Managed identity principal: ${{ steps.deploy.outputs.managed_identity_principal_id }}" >> "$GITHUB_STEP_SUMMARY"

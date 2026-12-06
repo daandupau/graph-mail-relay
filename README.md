@@ -41,37 +41,35 @@ POST /v1.0/users/{GRAPH_SENDER}/sendMail
 5. Grant the identity Exchange send access to the shared mailbox.
 6. Restrict Container App ingress by the Oracle VM public IPv4 address, or add private ingress behind a VPN.
 
-## Build and publish with GitHub Actions
+## Build and deploy with GitHub Actions
 
-The workflow at `.github/workflows/build-graph-mail-relay.yml` builds `Dockerfile` for `linux/amd64` and pushes:
+The workflow at `.github/workflows/build-graph-mail-relay.yml`:
 
-- `ghcr.io/daandupau/graph-mail-relay:latest`
-- `ghcr.io/daandupau/graph-mail-relay:<commit-sha>`
+1. Builds `Dockerfile` for `linux/amd64`.
+2. Publishes the image to GHCR with `latest` and commit SHA tags.
+3. Authenticates to Azure using OIDC.
+4. Deploys the managed environment and Container App with `main.bicep`.
 
-Push to `main` or run the workflow manually with **Actions > Build graph-mail-relay to GHCR > Run workflow**.
+Configure these GitHub Actions variables:
 
-## Azure Container Apps
+- `AZURE_CLIENT_ID`: OIDC application/client ID
+- `AZURE_TENANT_ID`: Microsoft Entra tenant ID
+- `AZURE_SUBSCRIPTION_ID`: Azure subscription ID
+- `ACA_RESOURCE_GROUP`: Azure resource group name
+- `GRAPH_SENDER`: shared mailbox UPN
+- `ACA_LOCATION`: Azure location, for example `westeurope` (optional)
+- `ACA_APP_NAME`: Container App name (optional, defaults to `graph-mail-relay`)
+- `ACA_ENVIRONMENT_NAME`: managed environment name (optional)
+- `GRAPH_DEFAULT_TO`: fallback recipient (optional)
 
-For a public GHCR package, deploy the image directly:
+Push to `main` or run **Actions > Build and deploy graph-mail-relay** manually.
+
+## Azure Container App configuration
+
+The deployed Container App uses its system-assigned managed identity. Grant that identity Microsoft Graph `Mail.Send` application access and Exchange send access to `GRAPH_SENDER` after deployment. The workflow summary provides the managed identity principal ID.
+
+For a public GHCR package, no registry credentials are required. The workflow deploys:
 
 ```text
-ghcr.io/daandupau/graph-mail-relay:latest
+ghcr.io/daandupau/graph-mail-relay:<commit-sha>
 ```
-
-For a private GHCR package, create a GitHub PAT with `read:packages`, then configure registry credentials on the Container App using the GitHub username and PAT. In Azure CLI:
-
-```powershell
-az containerapp registry set `
-  --name <container-app-name> `
-  --resource-group <resource-group> `
-  --server ghcr.io `
-  --username daandupau `
-  --password <github-pat>
-
-az containerapp update `
-  --name <container-app-name> `
-  --resource-group <resource-group> `
-  --image ghcr.io/daandupau/graph-mail-relay:latest
-```
-
-Prefer storing the PAT in Azure Key Vault or a Container Apps secret instead of passing it directly in scripts when possible.
