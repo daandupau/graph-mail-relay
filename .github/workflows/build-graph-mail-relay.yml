@@ -21,6 +21,7 @@ permissions:
 env:
   AZURE_SUBSCRIPTION_ID: 4560f869-bc3d-406a-aad3-862200b0168d
   AZURE_RESOURCE_GROUP: graph-mail-relay
+  AZURE_LOCATION: westeurope
 
 jobs:
   build-and-deploy:
@@ -58,7 +59,6 @@ jobs:
         run: |
           test -n "${{ vars.AZURE_CLIENT_ID }}" || { echo "Missing repository variable AZURE_CLIENT_ID"; exit 1; }
           test -n "${{ vars.AZURE_TENANT_ID }}" || { echo "Missing repository variable AZURE_TENANT_ID"; exit 1; }
-          test -n "$GRAPH_SENDER" || { echo "Missing repository variable GRAPH_SENDER"; exit 1; }
 
       - name: Log in to Azure
         uses: azure/login@v2
@@ -80,12 +80,6 @@ jobs:
             --name "graph-mail-relay-${GITHUB_SHA}" \
             --template-file main.bicep \
             --parameters @main.bicepparam \
-              environmentName="$ACA_ENVIRONMENT_NAME" \
-              appName="$ACA_APP_NAME" \
-              location="$AZURE_LOCATION" \
-              image="ghcr.io/daandupau/graph-mail-relay:${GITHUB_SHA}" \
-              graphSender="$GRAPH_SENDER" \
-              graphDefaultTo="$GRAPH_DEFAULT_TO" \
             --query properties.outputs \
             --output json)
           echo "$DEPLOYMENT_OUTPUT"
