@@ -1,0 +1,21 @@
+{
+  "image": "graph-mail-relay",
+  "description": "HTTP-to-Microsoft-Graph mail relay using Azure managed identity.",
+  "enabled": true,
+  "dockerfile": "Dockerfile",
+  "platform": "linux/amd64",
+  "tags": [
+    "{{.Run.ID}}",
+    "stable"
+  ],
+  "baseImageTrigger": {
+    "enabled": true,
+    "type": "All"
+  },
+  "floatingTag": "stable",
+  "versioning": {
+    "enabled": true,
+    "initial": "1.0.0"
+  },
+  "timeoutSeconds": 3600
+}

@@ -1,0 +1,2 @@
+azure-identity==1.25.1
+aiohttp==3.13.2
