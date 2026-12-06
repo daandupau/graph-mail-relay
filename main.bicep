@@ -40,6 +40,20 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         external: true
         targetPort: 8080
         transport: 'auto'
+        ipSecurityRestrictions: [
+          {
+            name: 'allow-ipv4'
+            action: 'Allow'
+            ipAddressRange: '84.235.176.8/32'
+            description: 'Allowed caller IPv4 address'
+          }
+          {
+            name: 'allow-ipv6'
+            action: 'Allow'
+            ipAddressRange: '2603:c022:c003:6300:0:4907:9435:d27b/128'
+            description: 'Allowed caller IPv6 address'
+          }
+        ]
       }
     }
     template: {
