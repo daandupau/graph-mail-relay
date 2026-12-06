@@ -86,7 +86,7 @@ jobs:
         run: |
           DEPLOYMENT_OUTPUT=$(az deployment group create \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "graph-mail-relay-${GITHUB_SHA}" \
+            --name "graph-mail-relay-${GITHUB_SHA:0:12}" \
             --template-file main.bicep \
             --parameters main.bicepparam \
             --query properties.outputs \
