@@ -21,7 +21,7 @@ permissions:
 env:
   AZURE_SUBSCRIPTION_ID: 4560f869-bc3d-406a-aad3-862200b0168d
   AZURE_RESOURCE_GROUP: graph-mail-relay
-  AZURE_LOCATION: westeurope
+  AZURE_LOCATION: northeurope
 
 jobs:
   build-and-deploy:

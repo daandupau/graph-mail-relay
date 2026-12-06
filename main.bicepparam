@@ -1,6 +1,6 @@
 using './main.bicep'
 
-param location = 'westeurope'
+param location = 'northeurope'
 param environmentName = 'graph-mail-relay-env'
 param appName = 'graph-mail-relay'
 param image = 'ghcr.io/daandupau/graph-mail-relay:latest'
