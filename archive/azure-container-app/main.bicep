@@ -27,7 +27,7 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   properties: {}
 }
 
-resource app 'Microsoft.App/containerApps@2024-03-01' = {
+resource app 'Microsoft.App/containerApps@2025-10-02-preview' = {
   name: appName
   location: location
   identity: {
@@ -101,7 +101,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       ]
       scale: {
         minReplicas: 0
-        maxReplicas: 3
+        maxReplicas: 1
+        cooldownPeriod: 150
       }
     }
   }
